@@ -195,7 +195,9 @@ func TestMetricsEndpoint_NotSelfCounted(t *testing.T) {
 	if got := getCounterValue(t, httpRequestsTotal, "GET", "200"); got != before {
 		t.Errorf("httpRequestsTotal{GET,200} = %v, want it unchanged at %v", got, before)
 	}
-	if vary := w.Header().Values("Vary"); slices.Contains(vary, "Accept-Encoding") {
-		t.Errorf("Vary = %v, want no Accept-Encoding: /metrics must not go through Compression", vary)
+	// promhttp (client_golang 1.25+) adds its own Vary: Accept-Encoding; Compression would add a second.
+	vary := w.Header().Values("Vary")
+	if n := len(slices.DeleteFunc(slices.Clone(vary), func(v string) bool { return v != "Accept-Encoding" })); n > 1 {
+		t.Errorf("Vary = %v, want Accept-Encoding at most once: /metrics must not go through Compression", vary)
 	}
 }
